@@ -4,7 +4,7 @@
 <base target="_top">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>100일 영어 문장 녹음 미션</title>
+<title>바이올린 레슨 영어 100일 녹음 미션</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f3fafa;--card:#fff;--ink:#13292b;--sub:#56696b;--teal:#a4e1e6;--deep:#1f7a7e;--mint:#5fb8a6;--pink:#e0457b;--line:#d7e8e9;--warn:#fff1f5}
@@ -148,7 +148,7 @@ function say(text){if(!canSay)return;try{speechSynthesis.cancel();const u=new Sp
 function fillVoices(){const sel=$('#vs');if(!sel)return;const v=enVoices(),cur=curVoice();$('#vrow').hidden=!v.length;sel.innerHTML='';v.forEach(x=>{const o=document.createElement('option');o.value=x.name;o.textContent=(REGION[vlang(x)]||'영어')+' · '+x.name.replace(/^Microsoft\s+|\s+Online \(Natural\).*$|\s+-\s+English.*$/g,'');if(cur&&x.name===cur.name)o.selected=true;sel.appendChild(o)})}
 if(canSay){try{speechSynthesis.addEventListener('voiceschanged',fillVoices)}catch(e){}}
 
-const bar=(right)=>`<div class="bar"><div><span class="brand">MUSICIANS' ENGLISH</span>${right||''}</div></div>`;
+const bar=(right)=>`<div class="bar"><div><span class="brand">MUSICIANS' ENGLISH · VIOLIN</span>${right||''}</div></div>`;
 const safeUrl=u=>/^https:\/\//.test(u||'')?u:'';
 
 /* ---------- 발음 연습 (빼려면 PRACTICE=false) ---------- */
@@ -190,7 +190,7 @@ function practice(i,text,btn){
 /* ---------- 로그인 ---------- */
 function viewLogin(msg){
   stopRec();
-  app.innerHTML=`<div class="login"><div class="hero"><b>MUSICIANS' ENGLISH</b><h1>100일 영어 문장<br><span>녹음 미션</span></h1><p class="sub" style="color:#16494c;margin:10px 0 0">매일 한 장씩 소리 내어 읽고, 녹음해서 올려요.</p></div>
+  app.innerHTML=`<div class="login"><div class="hero"><b>MUSICIANS' ENGLISH · VIOLIN</b><h1>바이올린 레슨 영어<br><span>100일 녹음 미션</span></h1><p class="sub" style="color:#16494c;margin:10px 0 0">매일 한 장씩 소리 내어 읽고, 녹음해서 올려요.</p></div>
   <div id="f" class="form"><label for="uid" style="font-weight:700">내 아이디</label><input id="uid" type="text" autocomplete="username" autocapitalize="none" placeholder="신청할 때 받은 아이디" value="${esc(store.get('mid')||'')}">
   <button type="button" class="btn" id="go">시작하기</button><div id="m">${msg?`<div class="err">${esc(msg)}</div>`:''}</div></div>
   <p style="text-align:center;margin-top:28px"><button class="link" id="adm">관리자</button></p></div>`;
@@ -310,7 +310,7 @@ function viewAdminLogin(msg){
 }
 function nudge(p){
   const n=(p.name||p.id)+' 선생님',link=inGas?API_URL:location.origin+location.pathname;
-  return p.idle>=3?`${n}, 안녕하세요! 100일 영어 문장 녹음 미션을 ${p.idle}일째 쉬고 계세요. 오늘 Day ${p.today} 3문장만 가볍게 다시 시작해 봐요. 밀린 날은 나중에 채울 수 있어요. 응원할게요!\n${link}`:`${n}, 오늘 Day ${p.today} 미션이 아직 남아 있어요. 3문장만 읽고 녹음해 주세요. 응원할게요!\n${link}`;
+  return p.idle>=3?`${n}, 안녕하세요! 바이올린 100일 녹음 미션을 ${p.idle}일째 쉬고 계세요. 오늘 Day ${p.today} 3문장만 가볍게 다시 시작해 봐요. 밀린 날은 나중에 채울 수 있어요. 응원할게요!\n${link}`:`${n}, 오늘 Day ${p.today} 미션이 아직 남아 있어요. 3문장만 읽고 녹음해 주세요. 응원할게요!\n${link}`;
 }
 function status(p){
   if(!p.start)return['n','시작 전',5];
