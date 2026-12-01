@@ -32,6 +32,7 @@ h2{font-size:18px;margin:0 0 10px;font-weight:700}
 .btn:focus-visible,input:focus-visible,textarea:focus-visible,.cell:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 input[type=text],input[type=password],input[type=date],textarea{width:100%;border:1.5px solid #9cc7ca;border-radius:10px;padding:12px 14px;background:#fff;font-size:16px}
 .err{color:#b3154a;background:var(--warn);border-radius:8px;padding:10px 12px;margin-top:12px;font-size:14px}
+.ok,.err{white-space:pre-wrap}
 .ok{color:#14605a;background:#e6f6f2;border-radius:8px;padding:10px 12px;margin-top:12px;font-size:14px}
 /* 로그인 */
 .login{max-width:420px;margin:0 auto;padding:48px 16px}
@@ -307,6 +308,10 @@ function viewAdminLogin(msg){
   const go=async()=>{if($('#go').disabled)return;pw=$('#pw').value;$('#go').disabled=true;$('#go').textContent='불러오는 중…';try{admin=await call('adminData',pw);viewAdmin()}catch(x){viewAdminLogin(x.message)}};
   $('#go').onclick=go;$('#pw').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}};
 }
+function nudge(p){
+  const n=(p.name||p.id)+' 선생님',link=inGas?API_URL:location.origin+location.pathname;
+  return p.idle>=3?`${n}, 안녕하세요! 100일 영어 문장 녹음 미션을 ${p.idle}일째 쉬고 계세요. 오늘 Day ${p.today} 3문장만 가볍게 다시 시작해 봐요. 밀린 날은 나중에 채울 수 있어요. 응원할게요!\n${link}`:`${n}, 오늘 Day ${p.today} 미션이 아직 남아 있어요. 3문장만 읽고 녹음해 주세요. 응원할게요!\n${link}`;
+}
 function status(p){
   if(!p.start)return['n','시작 전',5];
   if(p.today<1)return['n','시작 예정',5];
@@ -325,7 +330,7 @@ function viewAdmin(msg,isErr){
   const tab=(k,t)=>`<button class="tab" data-f="${k}" aria-pressed="${filter===k}">${t} ${n[k]}</button>`;
   const body=rows.map(p=>{
     const pct=Math.round(p.count/p.total*100);
-    let r=`<tr><td><b>${esc(p.id)}</b>${p.name?` <span class="sub">${esc(p.name)}</span>`:''}</td><td><span class="pill ${p.st[0]}">${esc(p.st[1])}</span></td><td class="num">${p.start?'Day '+Math.max(p.today,0):'-'}</td><td class="num"><span class="mini"><i style="width:${pct}%"></i></span>${p.count}/${p.total}</td><td class="num">${p.missed}일</td><td class="num">${esc(p.last||'-')}</td><td class="num">${esc(p.start||'-')}</td><td><button class="btn ghost small" data-open="${esc(p.id)}">${openId===p.id?'닫기':'자세히'}</button></td></tr>`;
+    let r=`<tr><td><b>${esc(p.id)}</b>${p.name?` <span class="sub">${esc(p.name)}</span>`:''}</td><td><span class="pill ${p.st[0]}">${esc(p.st[1])}</span></td><td class="num">${p.start?'Day '+Math.max(p.today,0):'-'}</td><td class="num"><span class="mini"><i style="width:${pct}%"></i></span>${p.count}/${p.total}</td><td class="num">${p.missed}일</td><td class="num">${esc(p.last||'-')}</td><td class="num">${esc(p.start||'-')}</td><td>${p.start&&p.today>=1&&p.count<p.total&&!p.todayDone?`<button class="btn ghost small" data-msg="${esc(p.id)}">메시지</button> `:''}<button class="btn ghost small" data-open="${esc(p.id)}">${openId===p.id?'닫기':'자세히'}</button></td></tr>`;
     if(openId===p.id){
       let cells='';for(let d=1;d<=p.total;d++){const x=p.done[d],u=x&&safeUrl(x.url);cells+=u?`<a class="${cellClass(p,d)}" href="${esc(u)}" target="_blank" rel="noopener" title="Day ${d} · ${esc(x.date)}">${d}</a>`:`<span class="${cellClass(p,d)}">${d}</span>`}
       r+=`<tr class="detail"><td colspan="8"><div class="grid">${cells}</div><p class="sub" style="margin:8px 0 0">초록색 날을 누르면 그날 녹음이 열려요. 분홍 테두리는 안 한 날이에요.</p>
@@ -342,6 +347,7 @@ function viewAdmin(msg,isErr){
   $('#out').onclick=()=>{pw='';admin=null;viewLogin()};
   $('#rf').onclick=()=>run('adminData','');
   app.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{filter=b.dataset.f;viewAdmin()});
+  app.querySelectorAll('[data-msg]').forEach(b=>b.onclick=async()=>{const p=admin.list.find(x=>x.id===b.dataset.msg);if(!p)return;const t=nudge(p);let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){}viewAdmin((ok?'아래 문구를 복사했어요. 카카오톡에 붙여 넣어 보내세요.':'아래 문구를 길게 눌러 복사해 주세요.')+'\n\n'+t)});
   app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{openId=openId===b.dataset.open?'':b.dataset.open;viewAdmin()});
   $('#addb').onclick=()=>{const t=$('#add').value;if(!t.trim())return;$('#addb').disabled=true;run('adminAdd',r=>r.added?r.added+'명을 등록했어요.':'새로 등록된 사람이 없어요. 이미 있는 아이디예요.',t)};
   const sv=$('#sdsave');if(sv)sv.onclick=()=>run('adminSetStart','시작일을 바꿨어요.',openId,$('#sd').value);
