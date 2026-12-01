@@ -75,6 +75,13 @@ details summary{cursor:pointer;font-weight:700;padding:4px 0}
 .sent .ko{font-size:14px;color:var(--sub);margin-top:2px}
 .hideko .ko{display:none}
 .vrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#eef8f8;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px}.vrow select{font:inherit;font-size:16px;padding:8px 10px;border:1.5px solid #9cc7ca;border-radius:8px;background:#fff;max-width:100%}.vrow label{font-weight:700}
+.acts{display:flex;flex-direction:column;gap:6px}
+.pbtn{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--pink)}
+.pbtn.on{background:var(--pink);color:#fff;border-color:var(--pink)}
+.pr{margin-top:8px;background:#f6fbfb;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
+.pr .w{display:inline-block;margin:0 2px 2px 0;padding:1px 5px;border-radius:5px}
+.pr .ok{background:#e6f6f2;color:#14605a}
+.pr .no{background:var(--warn);color:#b3154a;text-decoration:underline;cursor:pointer}
 .say{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--deep)}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px;padding:0;list-style:none;font-size:13px}
 .steps li{background:#eef8f8;border-radius:8px;padding:8px 10px}
@@ -143,6 +150,42 @@ if(canSay){try{speechSynthesis.addEventListener('voiceschanged',fillVoices)}catc
 const bar=(right)=>`<div class="bar"><div><span class="brand">MUSICIANS' ENGLISH</span>${right||''}</div></div>`;
 const safeUrl=u=>/^https:\/\//.test(u||'')?u:'';
 
+/* ---------- 발음 연습 (빼려면 PRACTICE=false) ---------- */
+const PRACTICE=true;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const canPrac=PRACTICE&&!!SR&&!inGas;
+let recog=null;
+const words=t=>t.toLowerCase().replace(/[\u2018\u2019]/g,"'").replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(Boolean);
+function matchWords(target,heard){
+  const a=words(target),b=words(heard),n=a.length,m=b.length,L=[];
+  for(let i=0;i<=n;i++)L.push(new Array(m+1).fill(0));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=a[i]===b[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const ok=new Array(n).fill(false);let i=0,j=0;
+  while(i<n&&j<m){if(a[i]===b[j]){ok[i]=true;i++;j++}else if(L[i+1][j]>=L[i][j+1])i++;else j++}
+  return ok;
+}
+function practice(i,text,btn){
+  const box=$('#pr'+i);if(!box)return;
+  if(recog){try{recog.abort()}catch(e){}recog=null}
+  try{player&&player.pause();speechSynthesis.cancel()}catch(e){}
+  box.hidden=false;
+  if(rec.state==='on'){box.textContent='녹음 중에는 연습을 할 수 없어요. 녹음을 끝낸 뒤 눌러 주세요.';return}
+  const r=new SR();recog=r;r.lang='en-US';r.interimResults=false;r.maxAlternatives=3;let done=false;
+  btn.classList.add('on');box.textContent='듣고 있어요. 문장을 읽어 주세요…';
+  const end=()=>{btn.classList.remove('on');if(recog===r)recog=null};
+  r.onresult=e=>{done=true;const alts=Array.from(e.results[0]).map(a=>a.transcript);
+    let best=alts[0],bestOk=matchWords(text,alts[0]);
+    alts.slice(1).forEach(t=>{const k=matchWords(text,t);if(k.filter(Boolean).length>bestOk.filter(Boolean).length){best=t;bestOk=k}});
+    let wi=0;const total=words(text).length,hit=bestOk.filter(Boolean).length;
+    const html=text.split(/\s+/).map(tok=>{const nw=words(tok);if(!nw.length)return esc(tok);const good=nw.every((_,k)=>bestOk[wi+k]);wi+=nw.length;return good?`<span class="w ok">${esc(tok)}</span>`:`<span class="w no" role="button" tabindex="0" data-w="${esc(tok.replace(/[^A-Za-z0-9' -]/g,''))}">${esc(tok)}</span>`}).join(' ');
+    box.innerHTML=`<div><b>${hit} / ${total} 단어</b>가 또렷하게 들렸어요.${hit===total?' 아주 좋아요!':' 빨간 단어를 누르면 그 단어를 들려줘요. 듣고 한 번 더 말해 보세요.'}</div><div style="margin-top:6px">${html}</div><div class="sub" style="margin-top:6px">들린 문장: ${esc(best)}</div>`;
+    box.querySelectorAll('.no').forEach(w=>w.onclick=()=>say(w.dataset.w));
+  };
+  r.onerror=e=>{done=true;box.textContent=(e.error==='not-allowed'||e.error==='service-not-allowed')?'마이크나 음성 인식이 꺼져 있어요. 브라우저에서 마이크를 허용해 주세요.':e.error==='no-speech'?'소리가 들리지 않았어요. 버튼을 누르고 바로 읽어 주세요.':'이번에는 알아듣지 못했어요. 다시 눌러 주세요.';end()};
+  r.onend=()=>{if(!done)box.textContent='소리가 들리지 않았어요. 버튼을 누르고 바로 읽어 주세요.';end()};
+  try{r.start()}catch(e){box.textContent='이 브라우저에서는 연습 기능을 쓸 수 없어요.';end()}
+}
+
 /* ---------- 로그인 ---------- */
 function viewLogin(msg){
   stopRec();
@@ -192,7 +235,7 @@ async function viewDay(day){
   ${c.kw.length?`<div class="card"><h2>Key words</h2><div class="kws">${c.kw.map(k=>`<span class="kw">${esc(k)}</span>`).join('')}</div></div>`:''}
   <div class="card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:4px"><h2 style="margin:0">Key sentences</h2><button class="btn ghost small" id="tko" style="margin-left:auto">${showKo?'해석 숨기기':'해석 보기'}</button></div>
   <div id="vrow" class="vrow" hidden><label for="vs" id="vslab">발음 목소리</label><select id="vs"></select><label for="sp">속도</label><select id="sp"><option value="0.7">느리게</option><option value="0.9">보통</option><option value="1">빠르게</option></select><button class="btn ghost small" id="vt">들어 보기</button></div>
-  <div id="sents" class="${showKo?'':'hideko'}">${c.s.map((s,i)=>`<div class="sent"><div class="n">${i+1}</div><div><div class="en">${esc(s[0])}</div><div class="ko">${esc(s[1])}</div></div><button class="say" data-i="${i}" aria-label="${i+1}번 문장 듣기"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button></div>`).join('')}</div></div>
+  <div id="sents" class="${showKo?'':'hideko'}">${c.s.map((s,i)=>`<div class="sent"><div class="n">${i+1}</div><div><div class="en">${esc(s[0])}</div><div class="ko">${esc(s[1])}</div><div class="pr" id="pr${i}" hidden></div></div><div class="acts">${canPrac?`<button class="pbtn" data-p="${i}" aria-label="${i+1}번 문장 말해 보기"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg></button>`:''}<button class="say" data-i="${i}" aria-label="${i+1}번 문장 듣기"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button></div></div>`).join('')}</div>${canPrac?`<p class="sub" style="margin:10px 0 0">분홍 마이크를 누르고 문장을 읽으면, 또렷하게 들린 단어와 아닌 단어를 알려 줘요.</p>`:''}</div>
   <div class="card" id="recbox"></div></div>`;
   $('#back').onclick=()=>viewHome();
   $('#tko').onclick=()=>{const h=$('#sents').classList.toggle('hideko');store.set('ko',h?'0':'1');$('#tko').textContent=h?'해석 보기':'해석 숨기기'};
@@ -205,6 +248,7 @@ async function viewDay(day){
   $('#vs').onchange=()=>{store.set('voice',$('#vs').value);say('Hello! This is how I sound.')};
   $('#sp').onchange=()=>{store.set('rate',$('#sp').value)};
   $('#vt').onclick=()=>play(0,$('#vt'));
+  if(canPrac)app.querySelectorAll('.pbtn').forEach(b=>b.onclick=()=>practice(+b.dataset.p,c.s[+b.dataset.p][0],b));
   drawRec(day);
 }
 const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
